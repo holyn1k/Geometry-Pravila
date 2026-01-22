@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geometry Pro</title>
+    
+    <!-- Подключение Tailwind CSS для стилей -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Карта импортов для загрузки React и библиотек через ESM -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "lucide-react": "https://esm.sh/lucide-react@0.292.0"
+        }
+    }
+    </script>
+    
+    <!-- Babel для компиляции JSX в браузере -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        /* Скрытие полосы прокрутки для чистого вида, как в приложении */
+        body { scrollbar-width: none; -ms-overflow-style: none; }
+        body::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-black text-white m-0 p-0">
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import { createRoot } from 'react-dom/client';
+
+        // ==========================================
+        // НАЧАЛО ВАШЕГО КОДА (БЕЗ ИЗМЕНЕНИЙ)
+        // ==========================================
+
+        import React, { useState, useEffect, useMemo } from 'react';
+        import { X, Timer, ArrowRight, Trophy, Keyboard, ChevronRight, AlertCircle } from 'lucide-react';
+
+        // --- VISUAL SCHEMES ---
+        const GeometryIcon = ({ type }) => {
+          const common = "w-full h-32 bg-zinc-900/80 rounded-3xl mb-4 flex items-center justify-center border border-zinc-800 shadow-inner";
+          const strokeRed = "#ef4444"; 
+          const strokeWhite = "#ffffff";
+
+          switch (type) {
+            case 'median':
+              return (
+                <div className={common}>
+                  <svg viewBox="0 0 100 80" className="h-24 stroke-[2.5] fill-none">
+                    <path d="M50 10 L15 70 L85 70 Z" stroke={strokeWhite} strokeOpacity="0.3" />
+                    <path d="M50 10 L50 70" stroke={strokeRed} />
+                    <circle cx="50" cy="70" r="2" fill={strokeRed} />
+                  </svg>
+                </div>
+              );
+            case 'bisector':
+              return (
+                <div className={common}>
+                  <svg viewBox="0 0 100 80" className="h-24 stroke-[2.5] fill-none">
+                    <path d="M50 10 L15 70 L85 70 Z" stroke={strokeWhite} strokeOpacity="0.3" />
+                    <path d="M50 10 L33 70" stroke={strokeRed} />
+                  </svg>
+                </div>
+              );
+            case 'height':
+              return (
+                <div className={common}>
+                  <svg viewBox="0 0 100 80" className="h-24 stroke-[2.5] fill-none">
+                    <path d="M50 10 L15 70 L85 70 Z" stroke={strokeWhite} strokeOpacity="0.3" />
+                    <path d="M50 10 L50 70" stroke={strokeRed} />
+                    <rect x="50" y="62" width="8" height="8" stroke={strokeWhite} strokeWidth="1" />
+                  </svg>
+                </div>
+              );
+            case 'adj':
+              return (
+                <div className={common}>
+                  <svg viewBox="0 0 100 60" className="h-24 stroke-[3] fill-none">
+                    <line x1="10" y1="50" x2="90" y2="50" stroke={strokeWhite} strokeOpacity="0.3" />
+                    <line x1="50" y1="50" x2="75" y2="15" stroke={strokeRed} />
+                  </svg>
+                </div>
+              );
+            case 'vert':
+              return (
+                <div className={common}>
+                  <svg viewBox="0 0 100 60" className="h-24 stroke-[3] fill-none">
+                    <line x1="20" y1="10" x2="80" y2="50" stroke={strokeWhite} strokeOpacity="0.3" />
+                    <line x1="20" y1="50" x2="80" y2="10" stroke={strokeWhite} strokeOpacity="0.3" />
+                    <path d="M40 23 L45 27 M55 33 L60 37" stroke={strokeRed} strokeWidth="4" />
+                  </svg>
+                </div>
+              );
+            default:
+              return <div className={common}><AlertCircle className="text-zinc-800" /></div>;
+          }
+        };
+
+        // --- EXACT RULES FROM USER ---
+        const MASTER_RULES = [
+          { id: 1, type: 'median', title: "1. Медиана", keywords: ["вершину", "серединой", "противоположной"], sample: "Отрезок, соединяющий вершину треугольника с серединой противоположной стороны." },
+          { id: 2, type: 'bisector', title: "2. Биссектриса", keywords: ["луч", "вершины", "пополам", "равных"], sample: "Луч, исходящий из вершины угла и делящий этот угол на два равных угла." },
+          { id: 3, type: 'height', title: "3. Высота", keywords: ["перпендикуляр", "вершины", "прямой", "противоположной"], sample: "Перпендикуляр, проведенный из вершины треугольника к прямой, содержащей противоположную сторону." },
+          { id: 4, type: 'adj', title: "4. Смежные углы", keywords: ["общая", "дополнительными", "лучами", "180"], sample: "Два угла, у которых одна сторона общая, а две другие являются дополнительными лучами. Их сумма равна 180°." },
+          { id: 5, type: 'vert', title: "5. Вертикальные углы", keywords: ["продолжениями", "равны"], sample: "Два угла называются вертикальными, если стороны одного угла являются продолжениями сторон другого. Вертикальные углы равны." },
+          { id: 6, type: 'tri_equal', title: "6. I признак равенства", keywords: ["две", "стороны", "угол", "между"], sample: "Если две стороны и угол между ними одного треугольника соответственно равны двум сторонам и углу между ними другого треугольника, то такие треугольники равны." },
+          { id: 7, type: 'tri_equal', title: "7. II признак равенства", keywords: ["сторона", "два", "прилежащих"], sample: "Если сторона и два прилежащих к ней угла одного треугольника соответственно равны стороне и двум прилежащим к ней углам другого треугольника, то такие треугольники равны." },
+          { id: 8, type: 'tri_equal', title: "8. III признак равенства", keywords: ["три", "стороны"], sample: "Если три стороны одного треугольника соответственно равны трем сторонам другого треугольника, то такие треугольники равны." },
+          { id: 9, type: 'isosceles', title: "9. Равнобедренный треугольник", keywords: ["две", "стороны", "равны", "боковыми", "основанием"], sample: "Треугольник называется равнобедренным, если две его стороны равны. Эти стороны называются боковыми, а третья — основанием." },
+          { id: 10, type: 'isosceles', title: "10. Свойства р/б треугольника", keywords: ["основании", "равны", "биссектриса", "медианой", "высотой"], sample: "В равнобедренном треугольнике углы при основании равны. Биссектриса треугольника, проведенная к основанию, является медианой и высотой." },
+          { id: 11, type: 'isosceles', title: "11. Равносторонний треугольник", keywords: ["все", "три", "стороны", "равны", "60"], sample: "Треугольник, у которого все три стороны равны. В нем все углы равны по 60°." },
+          { id: 12, type: 'p', title: "12. Периметр", keywords: ["сумма", "длин", "всех", "сторон"], sample: "Периметром многоугольника называется сумма длин всех его сторон." },
+          { id: 13, type: 's_rect', title: "13. Площадь прямоугольника", keywords: ["произведение", "длин", "соседних"], sample: "Площадь прямоугольника равна произведению длин его соседних сторон (S = a * b)." },
+          { id: 14, type: 'height', title: "14. Свойство медианы/бис/выс", keywords: ["высота", "основанию", "медианой", "биссектрисой"], sample: "В равнобедренном треугольнике высота, проведенная к основанию, также является его медианой и биссектрисой." }
+        ];
+
+        const STAGES = [
+          { id: 1, title: "Начало", rules: [1, 2, 3], qCount: 3, baseTime: 120 },
+          { id: 2, title: "Углы и Признаки", rules: [4, 5, 6, 7, 8], qCount: 5, baseTime: 180 },
+          { id: 3, title: "Треугольники", rules: [9, 10, 11, 14], qCount: 4, baseTime: 180 },
+          { id: 4, title: "Экзамен", rules: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], qCount: 14, baseTime: 360 }
+        ];
+
+        export default function App() {
+          const [screen, setScreen] = useState('map');
+          const [unlocked, setUnlocked] = useState([1]);
+          const [currentStageId, setCurrentStageId] = useState(1);
+          const [xp, setXp] = useState(0);
+
+          const stage = STAGES.find(s => s.id === currentStageId);
+
+          return (
+            <div className="min-h-screen bg-black text-white flex justify-center font-sans overflow-hidden">
+              <div className="w-full max-w-md bg-zinc-950 border-x border-zinc-900 relative flex flex-col h-screen">
+                {screen === 'map' && <MapScreen unlocked={unlocked} xp={xp} setScreen={setScreen} setStage={setCurrentStageId} />}
+                {screen === 'lesson' && <Lesson stage={stage} onStart={() => setScreen('quiz')} setScreen={setScreen} />}
+                {screen === 'quiz' && <Quiz stage={stage} onComplete={(win) => {
+                  if (win && currentStageId < 4 && !unlocked.includes(currentStageId + 1)) setUnlocked([...unlocked, currentStageId + 1]);
+                  if (win) setXp(prev => prev + 500);
+                  setScreen('map');
+                }} />}
+              </div>
+            </div>
+          );
+        }
+
+        function MapScreen({ unlocked, xp, setScreen, setStage }) {
+          return (
+            <div className="p-6 space-y-6 flex-1 overflow-y-auto">
+              <div className="flex justify-between items-center mb-4">
+                <h1 className="text-2xl font-black italic text-red-600 tracking-tighter">GEOMETRY<span className="text-white">PRO</span></h1>
+                <div className="bg-zinc-900 px-4 py-1 rounded-full border border-zinc-800 text-sm font-bold tracking-tight">
+                  {xp} XP
+                </div>
+              </div>
+              <div className="space-y-3">
+                {STAGES.map(s => (
+                  <button 
+                    key={s.id}
+                    disabled={!unlocked.includes(s.id)}
+                    onClick={() => { setStage(s.id); setScreen('lesson'); }}
+                    className={`w-full p-6 rounded-3xl border text-left flex items-center justify-between transition-all ${
+                      unlocked.includes(s.id) ? 'bg-zinc-900 border-zinc-800' : 'opacity-20 border-transparent'
+                    }`}
+                  >
+                    <div>
+                      <p className="text-red-600 font-black text-xs mb-1 uppercase tracking-widest">Уровень 0{s.id}</p>
+                      <p className="font-bold text-lg">{s.title}</p>
+                    </div>
+                    <ChevronRight className="text-zinc-700" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+        function Lesson({ stage, onStart, setScreen }) {
+          return (
+            <div className="flex flex-col h-full bg-black">
+              <div className="p-4 flex items-center justify-between border-b border-zinc-900">
+                <button onClick={() => setScreen('map')} className="p-2"><X /></button>
+                <span className="font-black text-xs uppercase tracking-widest text-zinc-500">Подготовка</span>
+                <div className="w-8" />
+              </div>
+              <div className="flex-1 overflow-y-auto p-6 space-y-8 pb-32">
+                {stage.rules.map(id => {
+                  const r = MASTER_RULES.find(x => x.id === id);
+                  return (
+                    <div key={id} className="space-y-3">
+                      <h3 className="text-red-600 font-black uppercase text-sm tracking-widest border-l-2 border-red-600 pl-3">{r.title}</h3>
+                      {r.type && <GeometryIcon type={r.type} />}
+                      <div className="bg-zinc-900 p-5 rounded-2xl text-zinc-300 text-sm leading-relaxed italic border border-zinc-800">
+                        {r.sample}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="p-6 bg-zinc-950 border-t border-zinc-900">
+                <button onClick={onStart} className="w-full bg-red-600 py-5 rounded-2xl font-black uppercase tracking-widest active:scale-95 transition-all">
+                  К ПИСЬМУ ({stage.baseTime}с)
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        function Quiz({ stage, onComplete }) {
+          const [idx, setIdx] = useState(0);
+          const [input, setInput] = useState("");
+          const [timeLeft, setTimeLeft] = useState(stage.baseTime);
+          const [isChecking, setIsChecking] = useState(false);
+          const [correctCount, setCorrectCount] = useState(0);
+
+          const questions = useMemo(() => {
+            return stage.rules.map(id => MASTER_RULES.find(r => r.id === id));
+          }, [stage]);
+
+          useEffect(() => {
+            const timer = setInterval(() => {
+              setTimeLeft(prev => {
+                if (prev <= 1) { clearInterval(timer); onComplete(false); return 0; }
+                return prev - 1;
+              });
+            }, 1000);
+            return () => clearInterval(timer);
+          }, []);
+
+          const handleNext = () => {
+            if (isChecking) return;
+            setIsChecking(true);
+            
+            const rule = questions[idx];
+            const text = input.toLowerCase();
+            const matches = rule.keywords.filter(kw => text.includes(kw.toLowerCase()));
+            const isCorrect = matches.length >= Math.ceil(rule.keywords.length * 0.6);
+
+            if (isCorrect) setCorrectCount(prev => prev + 1);
+
+            setTimeout(() => {
+              if (idx < questions.length - 1) {
+                setIdx(idx + 1);
+                setInput("");
+                setIsChecking(false);
+              } else {
+                const finalScore = isCorrect ? correctCount + 1 : correctCount;
+                onComplete(finalScore >= questions.length * 0.7);
+              }
+            }, 400);
+          };
+
+          const current = questions[idx];
+
+          return (
+            <div className="flex-1 flex flex-col p-6 relative h-full">
+              <div className="absolute top-0 left-0 h-1 bg-red-600 transition-all duration-1000" style={{width: `${(timeLeft/stage.baseTime)*100}%`}} />
+              
+              <div className="flex justify-between items-center mt-4 mb-8">
+                <span className="text-[10px] font-black text-zinc-600 uppercase tracking-widest italic">ПРАВИЛО {idx + 1} / {questions.length}</span>
+                <span className="text-xl font-black text-red-600 tabular-nums">
+                  {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, '0')}
+                </span>
+              </div>
+
+              <div className="flex-1 flex flex-col space-y-4 h-full">
+                <div>
+                  <h2 className="text-2xl font-black text-white uppercase tracking-tight">{current.title}</h2>
+                  <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mt-1">Напечатайте определение:</p>
+                </div>
+
+                {current.type && <GeometryIcon type={current.type} />}
+
+                <textarea
+                  autoFocus
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Текст правила..."
+                  className="flex-1 w-full bg-zinc-900 border-2 border-zinc-800 rounded-3xl p-6 text-sm focus:outline-none focus:border-red-600 transition-all resize-none"
+                />
+
+                <button 
+                  onClick={handleNext}
+                  disabled={input.length < 3 || isChecking}
+                  className="w-full bg-red-600 py-5 rounded-2xl font-black uppercase tracking-widest disabled:opacity-20 active:scale-95 transition-all mb-4"
+                >
+                  {isChecking ? 'ПРОВЕРКА...' : 'ПОДТВЕРДИТЬ'}
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // КОНЕЦ ВАШЕГО КОДА
+        // ==========================================
+
+        // Инициализация React приложения
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
